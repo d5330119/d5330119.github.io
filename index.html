@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>8964 太空射擊</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        --bg: #04060f;
+        --panel: #0a0f22;
+        --line: #22315e;
+        --ink: #dbe7ff;
+        --dim: #8fa3cc;
+        --cyan: #5ee6ff;
+        --amber: #ffd166;
+        --pink: #ff5e8a;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        background:
+          radial-gradient(1100px 600px at 50% -10%, #101a3d 0%, rgba(16,26,61,0) 60%),
+          var(--bg);
+        color: var(--ink);
+        font-family: "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+        min-height: 100vh;
+      }
+      .wrap { max-width: 980px; margin: 0 auto; padding: 14px 14px 28px; }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .hud .cell {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 14px;
+        display: flex; flex-direction: column; justify-content: center;
+        min-width: 104px;
+      }
+      .hud .label { font-size: 11px; letter-spacing: .18em; color: var(--dim); }
+      .hud .value {
+        font-family: "Orbitron", monospace; font-weight: 700; font-size: 24px; line-height: 1.15;
+        color: #fff; font-variant-numeric: tabular-nums;
+      }
+      .hud .value.small { font-size: 19px; color: var(--amber); }
+      .hud .spacer { flex: 1; }
+      .hud .tools { display: flex; gap: 8px; align-items: stretch; }
+      .tool-btn {
+        background: var(--panel); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 10px;
+        padding: 8px 14px; font-size: 14px; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px;
+        font-family: inherit;
+      }
+      .tool-btn:hover { border-color: var(--cyan); color: #fff; }
+      .lives-icons { display: flex; gap: 5px; align-items: center; min-height: 26px; }
+      .lives-icons svg { width: 24px; height: 24px; }
+
+      /* ---------- Stage ---------- */
+      .stage {
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        background: #02040c;
+        box-shadow: 0 0 0 1px rgba(94,230,255,.06), 0 18px 50px rgba(0,0,0,.55);
+      }
+      canvas { display: block; width: 100%; aspect-ratio: 4 / 3; touch-action: none; }
+
+      .overlay {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+        text-align: center; padding: 24px;
+        background: rgba(2, 4, 14, .72);
+        backdrop-filter: blur(2px);
+        overflow-y: auto;
+      }
+      .overlay > *:first-child { margin-top: auto; }
+      .overlay > *:last-child { margin-bottom: auto; }
+      .overlay[hidden] { display: none; }
+      .overlay h1 {
+        margin: 0 0 6px; font-size: clamp(30px, 6vw, 52px); font-weight: 900;
+        letter-spacing: .12em; color: #fff;
+        text-shadow: 0 0 22px rgba(94,230,255,.65);
+        font-family: "Orbitron", "PingFang TC", sans-serif;
+      }
+      .overlay .sub { color: var(--cyan); letter-spacing: .3em; font-size: clamp(11px, 2vw, 14px); margin-bottom: 18px; }
+      .overlay p { margin: 4px 0; color: var(--ink); font-size: clamp(14px, 2.4vw, 17px); line-height: 1.7; }
+      .overlay .dim { color: var(--dim); font-size: 13px; }
+      .overlay .final-score {
+        font-family: "Orbitron", monospace; font-size: clamp(30px, 6vw, 44px); font-weight: 900; color: var(--amber);
+        margin: 6px 0 2px;
+      }
+      .big-btn {
+        margin-top: 20px;
+        background: var(--cyan); color: #03222e; border: 0; border-radius: 10px;
+        font-size: 18px; font-weight: 700; letter-spacing: .08em;
+        padding: 13px 34px; cursor: pointer; font-family: inherit;
+        box-shadow: 0 0 24px rgba(94,230,255,.45);
+      }
+      .big-btn:hover { background: #8ff0ff; }
+      .keys-row { display: flex; gap: 14px 22px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
+      .keys-row span { color: var(--dim); font-size: 13px; }
+      kbd {
+        font-family: "Orbitron", monospace; font-size: 12px; color: #fff;
+        background: #16224a; border: 1px solid var(--line); border-bottom-width: 2px;
+        border-radius: 5px; padding: 2px 7px; margin-right: 4px;
+      }
+
+      .wave-banner {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        pointer-events: none;
+      }
+      .wave-banner[hidden] { display: none; }
+      .wave-banner div {
+        font-family: "Orbitron", "PingFang TC", sans-serif; font-weight: 900;
+        font-size: clamp(28px, 6vw, 46px); letter-spacing: .2em; color: #fff;
+        text-shadow: 0 0 26px rgba(94,230,255,.8);
+      }
+
+      /* ---------- Touch controls ---------- */
+      .touch {
+        display: none;
+        justify-content: space-between; gap: 12px;
+        margin-top: 12px;
+      }
+      .touch .cluster { display: flex; gap: 10px; }
+      .touch button {
+        width: 64px; height: 64px; border-radius: 50%;
+        background: rgba(20, 32, 70, .85); color: #fff;
+        border: 1px solid var(--line); font-size: 24px; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+        touch-action: none;
+      }
+      .touch button.on { background: var(--cyan); color: #03222e; border-color: var(--cyan); }
+      .touch button.fire { width: 76px; height: 76px; font-size: 15px; font-weight: 700; letter-spacing: .05em; border-color: rgba(255,94,138,.6); }
+      .touch button.fire.on { background: var(--pink); color: #2e0312; border-color: var(--pink); }
+      @media (pointer: coarse) { .touch { display: flex; } }
+
+      /* ---------- Info ---------- */
+      .info {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px;
+      }
+      @media (max-width: 640px) { .info { grid-template-columns: 1fr; } }
+      .info section {
+        background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+      }
+      .info h2 { margin: 0 0 10px; font-size: 16px; letter-spacing: .06em; color: #fff; }
+      .info ul { margin: 0; padding: 0; list-style: none; }
+      .info li { padding: 5px 0; color: var(--ink); font-size: 14.5px; line-height: 1.6; display: flex; justify-content: space-between; gap: 12px; }
+      .info li .pts { font-family: "Orbitron", monospace; color: var(--amber); font-weight: 700; white-space: nowrap; }
+      .info li .k { color: var(--dim); }
+      @media (max-width: 640px) {
+        .overlay { padding: 14px 16px; }
+        .overlay h1 { font-size: 30px; }
+        .overlay .sub { margin-bottom: 10px; }
+        .overlay p { font-size: 13.5px; line-height: 1.55; }
+        .big-btn { margin-top: 12px; padding: 11px 28px; font-size: 16px; }
+        .keys-row { margin-top: 10px; gap: 8px 12px; }
+      }
+      .foot { margin-top: 14px; color: var(--dim); font-size: 12.5px; text-align: center; line-height: 1.7; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="hud" aria-label="遊戲狀態">
+        <div class="cell">
+          <span class="label">分數 SCORE</span>
+          <span class="value" id="hud-score">0</span>
+        </div>
+        <div class="cell">
+          <span class="label">最高分 BEST</span>
+          <span class="value small" id="hud-best">0</span>
+        </div>
+        <div class="cell">
+          <span class="label">波次 WAVE</span>
+          <span class="value small" id="hud-wave">1</span>
+        </div>
+        <div class="cell">
+          <span class="label">太空船 LIVES</span>
+          <span class="lives-icons" id="hud-lives"></span>
+        </div>
+        <div class="spacer"></div>
+        <div class="tools">
+          <button class="tool-btn" id="btn-sound" type="button" aria-pressed="true">🔊 音效開</button>
+          <button class="tool-btn" id="btn-pause" type="button">⏸ 暫停</button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <canvas id="game" width="900" height="675" aria-label="8964 太空射擊遊戲畫面"></canvas>
+
+        <div class="wave-banner" id="wave-banner" hidden><div id="wave-banner-text">第 1 波</div></div>
+
+        <div class="overlay" id="overlay-start">
+          <h1>8964 太空射擊</h1>
+          <div class="sub">SPACE&nbsp;SHOOTER</div>
+          <p class="dim" style="margin-bottom:14px; letter-spacing:.2em;">台灣齒科服務隊 豪哥製作</p>
+          <p>駕駛太空船，在隕石群中殺出重圍。<br />大隕石被擊中會分裂成小碎片，小心越打越多！</p>
+          <p>不時還會有 UFO 飛碟出現——它會朝你開火，先下手為強。</p>
+          <button class="big-btn" id="btn-start" type="button">開始遊戲</button>
+          <div class="keys-row">
+            <span><kbd>←</kbd><kbd>→</kbd>旋轉</span>
+            <span><kbd>↑</kbd>前進</span>
+            <span><kbd>↓</kbd>後退</span>
+            <span><kbd>空白鍵</kbd>發射子彈</span>
+            <span><kbd>P</kbd>暫停</span>
+          </div>
+        </div>
+
+        <div class="overlay" id="overlay-over" hidden>
+          <h1>任務結束</h1>
+          <div class="sub">GAME&nbsp;OVER</div>
+          <p>你的分數</p>
+          <div class="final-score" id="final-score">0</div>
+          <p class="dim" id="final-note"></p>
+          <button class="big-btn" id="btn-again" type="button">再玩一次</button>
+          <div class="keys-row"><span>按 <kbd>Enter</kbd> 也可以重新開始</span></div>
+        </div>
+
+        <div class="overlay" id="overlay-pause" hidden>
+          <h1>暫停中</h1>
+          <div class="sub">PAUSED</div>
+          <button class="big-btn" id="btn-resume" type="button">繼續遊戲</button>
+          <div class="keys-row"><span>按 <kbd>P</kbd> 或 <kbd>Esc</kbd> 繼續</span></div>
+        </div>
+      </div>
+
+      <div class="touch" aria-label="觸控操作">
+        <div class="cluster">
+          <button type="button" id="t-left" aria-label="向左旋轉">◀</button>
+          <button type="button" id="t-right" aria-label="向右旋轉">▶</button>
+        </div>
+        <div class="cluster">
+          <button type="button" id="t-thrust" aria-label="前進">▲</button>
+          <button type="button" id="t-back" aria-label="後退">▼</button>
+          <button type="button" id="t-fire" class="fire" aria-label="發射子彈">開火</button>
+        </div>
+      </div>
+
+      <div class="info">
+        <section>
+          <h2>操作方式</h2>
+          <ul>
+            <li><span class="k">向左／向右旋轉</span><span><kbd>←</kbd><kbd>→</kbd></span></li>
+            <li><span class="k">前進（噴射推進）</span><span><kbd>↑</kbd></span></li>
+            <li><span class="k">後退／煞車</span><span><kbd>↓</kbd></span></li>
+            <li><span class="k">發射子彈（可連發）</span><span><kbd>空白鍵</kbd></span></li>
+            <li><span class="k">暫停／繼續</span><span><kbd>P</kbd></span></li>
+            <li><span class="k">手機、平板</span><span>用畫面下方按鈕</span></li>
+          </ul>
+        </section>
+        <section>
+          <h2>得分表</h2>
+          <ul>
+            <li><span>大隕石</span><span class="pts">20</span></li>
+            <li><span>中隕石</span><span class="pts">50</span></li>
+            <li><span>小隕石</span><span class="pts">100</span></li>
+            <li><span>大 UFO 飛碟</span><span class="pts">200</span></li>
+            <li><span>小 UFO 飛碟（神出鬼沒）</span><span class="pts">1000</span></li>
+            <li><span>每 10,000 分</span><span class="pts">+1 艘船</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <p class="foot">8964 太空射擊 · 台灣齒科服務隊 豪哥製作<br />致敬 1979 年的經典街機《Asteroids》——隕石會分裂、飛碟會反擊，規則和當年一樣。<br />飛出畫面邊緣會從另一邊回來，別撞上隕石就好。</p>
+    </div>
+
+    <script>
+    (function () {
+      "use strict";
+
+      var canvas = document.getElementById("game");
+      var ctx = canvas.getContext("2d");
+      var W = 900, H = 675;
+
+      var hudScore = document.getElementById("hud-score");
+      var hudBest = document.getElementById("hud-best");
+      var hudWave = document.getElementById("hud-wave");
+      var hudLives = document.getElementById("hud-lives");
+      var ovStart = document.getElementById("overlay-start");
+      var ovOver = document.getElementById("overlay-over");
+      var ovPause = document.getElementById("overlay-pause");
+      var waveBanner = document.getElementById("wave-banner");
+      var waveBannerText = document.getElementById("wave-banner-text");
+      var finalScore = document.getElementById("final-score");
+      var finalNote = document.getElementById("final-note");
+
+      /* ---------------- Audio (synthesised, no files) ---------------- */
+      var audioCtx = null, soundOn = true;
+      function ac() {
+        if (!audioCtx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+      function beep(freqA, freqB, dur, type, vol) {
+        if (!soundOn) return;
+        var a = ac(); if (!a) return;
+        var t = a.currentTime;
+        var o = a.createOscillator(), g = a.createGain();
+        o.type = type || "square";
+        o.frequency.setValueAtTime(freqA, t);
+        o.frequency.exponentialRampToValueAtTime(Math.max(freqB, 1), t + dur);
+        g.gain.setValueAtTime(vol || 0.08, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(a.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      }
+      function noiseBurst(dur, vol, low) {
+        if (!soundOn) return;
+        var a = ac(); if (!a) return;
+        var t = a.currentTime;
+        var len = Math.floor(a.sampleRate * dur);
+        var buf = a.createBuffer(1, len, a.sampleRate);
+        var d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        var src = a.createBufferSource(); src.buffer = buf;
+        var f = a.createBiquadFilter(); f.type = "lowpass";
+        f.frequency.setValueAtTime(low || 900, t);
+        f.frequency.exponentialRampToValueAtTime(80, t + dur);
+        var g = a.createGain();
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(f); f.connect(g); g.connect(a.destination);
+        src.start(t);
+      }
+      var sfx = {
+        shoot: function () { beep(880, 220, 0.12, "square", 0.05); },
+        bangBig: function () { noiseBurst(0.5, 0.22, 700); },
+        bangMed: function () { noiseBurst(0.35, 0.18, 900); },
+        bangSmall: function () { noiseBurst(0.22, 0.14, 1200); },
+        shipDie: function () { noiseBurst(0.9, 0.3, 1000); beep(300, 40, 0.8, "sawtooth", 0.1); },
+        ufoDie: function () { beep(1200, 100, 0.45, "sawtooth", 0.12); noiseBurst(0.4, 0.18, 1000); },
+        extraLife: function () { beep(660, 660, 0.09, "square", 0.07); setTimeout(function(){ beep(880, 880, 0.09, "square", 0.07); }, 100); setTimeout(function(){ beep(1320, 1320, 0.16, "square", 0.07); }, 200); }
+      };
+
+      /* ---------------- Helpers ---------------- */
+      function rand(a, b) { return a + Math.random() * (b - a); }
+      function wrap(o) {
+        if (o.x < -30) o.x += W + 60; else if (o.x > W + 30) o.x -= W + 60;
+        if (o.y < -30) o.y += H + 60; else if (o.y > H + 30) o.y -= H + 60;
+      }
+      function dist2(ax, ay, bx, by) {
+        var dx = ax - bx, dy = ay - by;
+        // account for wrap-around distance
+        if (dx > W / 2) dx -= W; else if (dx < -W / 2) dx += W;
+        if (dy > H / 2) dy -= H; else if (dy < -H / 2) dy += H;
+        return dx * dx + dy * dy;
+      }
+
+      /* ---------------- Stars ---------------- */
+      var stars = [];
+      for (var i = 0; i < 130; i++) {
+        stars.push({ x: Math.random(), y: Math.random(), r: rand(0.5, 1.6), tw: rand(0, Math.PI * 2), sp: rand(0.4, 1.6) });
+      }
+
+      /* ---------------- Game state ---------------- */
+      var STATE = { MENU: 0, PLAY: 1, OVER: 2, PAUSE: 3 };
+      var state = STATE.MENU;
+      var score = 0, best = 0, lives = 3, wave = 1, nextExtraAt = 10000;
+      var ship, bullets, rocks, parts, ufo, ufoBullets;
+      var fireCooldown = 0, respawnTimer = 0, ufoTimer = 0, bannerTimer = 0, shake = 0;
+      var keys = { left: false, right: false, up: false, down: false, fire: false };
+
+      function makeRock(x, y, size) {
+        var verts = [], n = Math.floor(rand(9, 13));
+        for (var i = 0; i < n; i++) verts.push(rand(0.72, 1.18));
+        var ang = rand(0, Math.PI * 2);
+        var spd = rand(18, 46) * (1 + (wave - 1) * 0.07) * (size === 1 ? 1.5 : size === 2 ? 1.2 : 1);
+        return {
+          x: x, y: y, size: size,
+          r: size === 3 ? 46 : size === 2 ? 26 : 14,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+          rot: rand(0, Math.PI * 2), vr: rand(-0.9, 0.9), verts: verts
+        };
+      }
+      function spawnWave() {
+        rocks = [];
+        var count = 3 + wave;
+        for (var i = 0; i < count; i++) {
+          var x, y, tries = 0;
+          do {
+            x = rand(0, W); y = rand(0, H); tries++;
+          } while (ship && dist2(x, y, ship.x, ship.y) < 150 * 150 && tries < 30);
+          rocks.push(makeRock(x, y, 3));
+        }
+        showBanner("第 " + wave + " 波");
+      }
+      function newShip() {
+        return { x: W / 2, y: H / 2, vx: 0, vy: 0, ang: -Math.PI / 2, r: 13, inv: 2.6, alive: true, thrusting: false };
+      }
+      function resetGame() {
+        score = 0; lives = 3; wave = 1; nextExtraAt = 10000;
+        bullets = []; parts = []; ufoBullets = []; ufo = null;
+        ship = newShip();
+        fireCooldown = 0; respawnTimer = 0; ufoTimer = rand(14, 22); shake = 0;
+        spawnWave();
+        updateHUD();
+      }
+      function showBanner(text) {
+        waveBannerText.textContent = text;
+        waveBanner.hidden = false;
+        bannerTimer = 1.6;
+      }
+
+      /* ---------------- HUD ---------------- */
+      var shipIconSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#5ee6ff" stroke-width="3" stroke-linejoin="round"><path d="M12 3 L19 20 L12 16 L5 20 Z"/></svg>';
+      function updateHUD() {
+        hudScore.textContent = score.toLocaleString("en-US");
+        hudBest.textContent = best.toLocaleString("en-US");
+        hudWave.textContent = wave;
+        var html = "";
+        for (var i = 0; i < Math.max(lives, 0); i++) html += shipIconSVG;
+        hudLives.innerHTML = html || '<span style="color:#8fa3cc;font-size:13px">—</span>';
+      }
+      function addScore(n) {
+        score += n;
+        if (score > best) best = score;
+        if (score >= nextExtraAt) {
+          lives++; nextExtraAt += 10000;
+          sfx.extraLife();
+          showBanner("獎勵一艘太空船！");
+        }
+        updateHUD();
+      }
+
+      /* ---------------- Combat ---------------- */
+      function explode(x, y, color, count, speed) {
+        for (var i = 0; i < count; i++) {
+          var a = rand(0, Math.PI * 2), s = rand(speed * 0.25, speed);
+          parts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.35, 0.9), max: 0.9, color: color, r: rand(1, 2.4) });
+        }
+      }
+      function splitRock(rk) {
+        if (rk.size === 3) { addScore(20); sfx.bangBig(); }
+        else if (rk.size === 2) { addScore(50); sfx.bangMed(); }
+        else { addScore(100); sfx.bangSmall(); }
+        explode(rk.x, rk.y, "#c9d6f2", rk.size === 3 ? 22 : 14, 190);
+        if (rk.size > 1) {
+          for (var i = 0; i < 2; i++) {
+            var nr = makeRock(rk.x, rk.y, rk.size - 1);
+            nr.vx += rk.vx * 0.4; nr.vy += rk.vy * 0.4;
+            rocks.push(nr);
+          }
+        }
+      }
+      function spawnUFO() {
+        var small = score >= 8000 && Math.random() < 0.55;
+        var fromLeft = Math.random() < 0.5;
+        ufo = {
+          x: fromLeft ? -40 : W + 40,
+          y: rand(70, H - 70),
+          vx: (fromLeft ? 1 : -1) * (small ? rand(120, 155) : rand(75, 100)),
+          baseY: 0, t: rand(0, 10),
+          r: small ? 13 : 22, small: small,
+          fireT: rand(0.6, 1.2)
+        };
+        ufo.baseY = ufo.y;
+      }
+      function killShip() {
+        sfx.shipDie();
+        explode(ship.x, ship.y, "#5ee6ff", 34, 260);
+        explode(ship.x, ship.y, "#ffd166", 16, 180);
+        shake = 10;
+        ship.alive = false;
+        lives--;
+        updateHUD();
+        respawnTimer = 1.6;
+      }
+      function gameOver() {
+        state = STATE.OVER;
+        finalScore.textContent = score.toLocaleString("en-US");
+        finalNote.textContent = score >= best && score > 0
+          ? "新紀錄！這是本次遊戲的最高分。"
+          : "最高分 " + best.toLocaleString("en-US") + " 分，再接再厲。";
+        ovOver.hidden = false;
+      }
+
+      /* ---------------- Update ---------------- */
+      function update(dt) {
+        if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) waveBanner.hidden = true; }
+        if (shake > 0) shake = Math.max(0, shake - dt * 26);
+
+        // particles always drift
+        for (var pi = parts.length - 1; pi >= 0; pi--) {
+          var p = parts[pi];
+          p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+          if (p.life <= 0) parts.splice(pi, 1);
+        }
+        if (state !== STATE.PLAY) return;
+
+        /* ship */
+        if (ship.alive) {
+          if (keys.left) ship.ang -= 4.6 * dt;
+          if (keys.right) ship.ang += 4.6 * dt;
+          ship.thrusting = false;
+          if (keys.up) {
+            ship.vx += Math.cos(ship.ang) * 300 * dt;
+            ship.vy += Math.sin(ship.ang) * 300 * dt;
+            ship.thrusting = true;
+            if (Math.random() < 0.6) {
+              parts.push({ x: ship.x - Math.cos(ship.ang) * 20, y: ship.y - Math.sin(ship.ang) * 20,
+                vx: -Math.cos(ship.ang) * rand(60, 120) + rand(-25, 25), vy: -Math.sin(ship.ang) * rand(60, 120) + rand(-25, 25),
+                life: rand(0.15, 0.35), max: 0.35, color: "#ffb35e", r: rand(1, 2.2) });
+            }
+          }
+          if (keys.down) {
+            ship.vx -= Math.cos(ship.ang) * 170 * dt;
+            ship.vy -= Math.sin(ship.ang) * 170 * dt;
+          }
+          var damp = Math.exp(-0.32 * dt);
+          ship.vx *= damp; ship.vy *= damp;
+          ship.x += ship.vx * dt; ship.y += ship.vy * dt;
+          wrap(ship);
+          if (ship.inv > 0) ship.inv -= dt;
+
+          fireCooldown -= dt;
+          if (keys.fire && fireCooldown <= 0 && bullets.length < 14) {
+            fireCooldown = 0.14;
+            bullets.push({
+              x: ship.x + Math.cos(ship.ang) * 24, y: ship.y + Math.sin(ship.ang) * 24,
+              vx: Math.cos(ship.ang) * 560 + ship.vx * 0.35,
+              vy: Math.sin(ship.ang) * 560 + ship.vy * 0.35,
+              life: 0.95
+            });
+            sfx.shoot();
+          }
+        } else {
+          respawnTimer -= dt;
+          if (respawnTimer <= 0) {
+            if (lives < 0) { gameOver(); return; }
+            var clear = true;
+            for (var ri = 0; ri < rocks.length; ri++) {
+              if (dist2(rocks[ri].x, rocks[ri].y, W / 2, H / 2) < 130 * 130) { clear = false; break; }
+            }
+            if (clear && (!ufo || dist2(ufo.x, ufo.y, W / 2, H / 2) > 130 * 130)) {
+              ship = newShip();
+            } else {
+              respawnTimer = 0.4;
+            }
+          }
+        }
+
+        /* bullets */
+        for (var bi = bullets.length - 1; bi >= 0; bi--) {
+          var b = bullets[bi];
+          b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+          wrap(b);
+          if (b.life <= 0) { bullets.splice(bi, 1); continue; }
+          var hit = false;
+          for (var rj = rocks.length - 1; rj >= 0; rj--) {
+            var rk = rocks[rj];
+            if (dist2(b.x, b.y, rk.x, rk.y) < rk.r * rk.r) {
+              rocks.splice(rj, 1);
+              splitRock(rk);
+              hit = true; break;
+            }
+          }
+          if (!hit && ufo && dist2(b.x, b.y, ufo.x, ufo.y) < ufo.r * ufo.r) {
+            addScore(ufo.small ? 1000 : 200);
+            explode(ufo.x, ufo.y, "#ff5e8a", 30, 240);
+            sfx.ufoDie();
+            ufo = null;
+            ufoTimer = rand(16, 26);
+            hit = true;
+          }
+          if (hit) bullets.splice(bi, 1);
+        }
+
+        /* rocks */
+        for (var rk2 = 0; rk2 < rocks.length; rk2++) {
+          var r2 = rocks[rk2];
+          r2.x += r2.vx * dt; r2.y += r2.vy * dt; r2.rot += r2.vr * dt;
+          wrap(r2);
+          if (ship.alive && ship.inv <= 0 && dist2(ship.x, ship.y, r2.x, r2.y) < (r2.r * 0.88 + ship.r - 2) * (r2.r * 0.88 + ship.r - 2)) {
+            killShip();
+          }
+        }
+
+        /* ufo */
+        if (!ufo) {
+          ufoTimer -= dt;
+          if (ufoTimer <= 0) spawnUFO();
+        } else {
+          ufo.t += dt;
+          ufo.x += ufo.vx * dt;
+          ufo.y = ufo.baseY + Math.sin(ufo.t * 2.1) * 34;
+          if (ufo.x < -60 || ufo.x > W + 60) { ufo = null; ufoTimer = rand(14, 24); }
+          else {
+            ufo.fireT -= dt;
+            if (ufo.fireT <= 0 && ship.alive) {
+              ufo.fireT = ufo.small ? rand(0.7, 1.0) : rand(0.95, 1.3);
+              var aim = Math.atan2(ship.y - ufo.y, ship.x - ufo.x);
+              var spread = ufo.small ? 0.09 : 0.22;
+              aim += rand(-spread, spread);
+              // lead the target a little
+              var lead = ufo.small ? 0.25 : 0.1;
+              aim = Math.atan2((ship.y + ship.vy * lead) - ufo.y, (ship.x + ship.vx * lead) - ufo.x) + rand(-spread, spread);
+              ufoBullets.push({ x: ufo.x, y: ufo.y + 4, vx: Math.cos(aim) * 330, vy: Math.sin(aim) * 330, life: 1.6 });
+              beep(500, 180, 0.16, "sawtooth", 0.035);
+            }
+            if (ship.alive && ship.inv <= 0 && dist2(ship.x, ship.y, ufo.x, ufo.y) < (ufo.r + ship.r) * (ufo.r + ship.r)) {
+              explode(ufo.x, ufo.y, "#ff5e8a", 24, 220);
+              ufo = null; ufoTimer = rand(16, 26);
+              killShip();
+            }
+          }
+        }
+
+        /* ufo bullets */
+        for (var ui = ufoBullets.length - 1; ui >= 0; ui--) {
+          var ub = ufoBullets[ui];
+          ub.x += ub.vx * dt; ub.y += ub.vy * dt; ub.life -= dt;
+          wrap(ub);
+          if (ub.life <= 0) { ufoBullets.splice(ui, 1); continue; }
+          if (ship.alive && ship.inv <= 0 && dist2(ub.x, ub.y, ship.x, ship.y) < (ship.r + 2) * (ship.r + 2)) {
+            ufoBullets.splice(ui, 1);
+            killShip();
+          }
+        }
+
+        /* wave clear */
+        if (rocks.length === 0 && state === STATE.PLAY) {
+          wave++;
+          updateHUD();
+          spawnWave();
+        }
+      }
+
+      /* ---------------- Draw ---------------- */
+      function drawShip(s) {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.ang);
+        if (s.thrusting) {
+          var fl = rand(22, 38);
+          ctx.beginPath();
+          ctx.moveTo(-16, 8); ctx.lineTo(-16 - fl, 0); ctx.lineTo(-16, -8);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(255,150,60,.9)";
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.moveTo(26, 0); ctx.lineTo(-17, 15); ctx.lineTo(-10, 0); ctx.lineTo(-17, -15);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(94,230,255,.20)";
+        ctx.fill();
+        ctx.strokeStyle = "#5ee6ff"; ctx.lineWidth = 5; ctx.lineJoin = "round";
+        ctx.shadowColor = "#5ee6ff"; ctx.shadowBlur = 14;
+        ctx.stroke();
+        ctx.restore();
+      }
+      function drawRock(rk) {
+        ctx.save();
+        ctx.translate(rk.x, rk.y);
+        ctx.rotate(rk.rot);
+        ctx.beginPath();
+        var n = rk.verts.length;
+        for (var i = 0; i < n; i++) {
+          var a = (i / n) * Math.PI * 2;
+          var rr = rk.r * rk.verts[i];
+          if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "rgba(130,155,210,.14)";
+        ctx.fill();
+        ctx.strokeStyle = "#c9d8fa"; ctx.lineWidth = 5; ctx.lineJoin = "round";
+        ctx.shadowColor = "rgba(174,191,232,.65)"; ctx.shadowBlur = 10;
+        ctx.stroke();
+        ctx.restore();
+      }
+      function drawUFO(u) {
+        ctx.save();
+        ctx.translate(u.x, u.y);
+        var s = u.r / 22;
+        ctx.scale(s, s);
+        ctx.strokeStyle = "#ff5e8a"; ctx.lineWidth = 2; ctx.lineJoin = "round";
+        ctx.shadowColor = "#ff5e8a"; ctx.shadowBlur = 12;
+        // dome
+        ctx.beginPath(); ctx.arc(0, -4, 8, Math.PI, 0); ctx.closePath(); ctx.stroke();
+        // body
+        ctx.beginPath();
+        ctx.moveTo(-20, 4); ctx.quadraticCurveTo(0, 14, 20, 4);
+        ctx.quadraticCurveTo(0, -3, -20, 4); ctx.closePath(); ctx.stroke();
+        // eyes / lights
+        ctx.fillStyle = "#ffd166";
+        [-11, 0, 11].forEach(function (dx) {
+          ctx.beginPath(); ctx.arc(dx, 5, 1.8, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      }
+      function draw(now) {
+        ctx.save();
+        ctx.clearRect(0, 0, W, H);
+        var g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, Math.max(W, H) * 0.75);
+        g.addColorStop(0, "#071026"); g.addColorStop(1, "#02040c");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+        // stars
+        for (var i = 0; i < stars.length; i++) {
+          var st = stars[i];
+          var tw = 0.55 + 0.45 * Math.sin(now * 0.001 * st.sp + st.tw);
+          ctx.globalAlpha = tw;
+          ctx.fillStyle = "#dfe9ff";
+          ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        if (shake > 0) ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
+
+        if (rocks) for (var ri = 0; ri < rocks.length; ri++) drawRock(rocks[ri]);
+
+        if (ufo) drawUFO(ufo);
+
+        // bullets
+        ctx.fillStyle = "#ffe9a8";
+        ctx.shadowColor = "#ffd166"; ctx.shadowBlur = 14;
+        if (bullets) for (var bi = 0; bi < bullets.length; bi++) {
+          ctx.beginPath(); ctx.arc(bullets[bi].x, bullets[bi].y, 5.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "#ff8fab";
+        ctx.shadowColor = "#ff5e8a";
+        if (ufoBullets) for (var ui = 0; ui < ufoBullets.length; ui++) {
+          ctx.beginPath(); ctx.arc(ufoBullets[ui].x, ufoBullets[ui].y, 5.4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+
+        // particles
+        if (parts) for (var pi = 0; pi < parts.length; pi++) {
+          var p = parts[pi];
+          ctx.globalAlpha = Math.max(p.life / p.max, 0);
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // ship (blink while invulnerable)
+        if (ship && ship.alive && state !== STATE.MENU) {
+          if (!(ship.inv > 0 && Math.floor(now / 110) % 2 === 0)) drawShip(ship);
+        }
+        ctx.restore();
+      }
+
+      /* ---------------- Main loop ---------------- */
+      var last = 0;
+      function frame(ts) {
+        var now = ts || 0;
+        var dt = Math.min((now - last) / 1000 || 0, 0.05);
+        last = now;
+        if (state === STATE.PLAY || state === STATE.MENU) update(dt);
+        else if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) waveBanner.hidden = true; }
+        draw(now);
+        requestAnimationFrame(frame);
+      }
+
+      /* ---------------- Resize ---------------- */
+      function resize() {
+        var rect = canvas.getBoundingClientRect();
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      }
+      window.addEventListener("resize", resize);
+
+      /* ---------------- Flow control ---------------- */
+      function startGame() {
+        ac();
+        resetGame();
+        state = STATE.PLAY;
+        ovStart.hidden = true; ovOver.hidden = true; ovPause.hidden = true;
+      }
+      function togglePause(force) {
+        if (state === STATE.PLAY && force !== false) {
+          state = STATE.PAUSE; ovPause.hidden = false;
+          document.getElementById("btn-pause").textContent = "▶ 繼續";
+        } else if (state === STATE.PAUSE && force !== true) {
+          state = STATE.PLAY; ovPause.hidden = true;
+          document.getElementById("btn-pause").textContent = "⏸ 暫停";
+        }
+      }
+      document.getElementById("btn-start").addEventListener("click", startGame);
+      document.getElementById("btn-again").addEventListener("click", startGame);
+      document.getElementById("btn-resume").addEventListener("click", function () { togglePause(false); });
+      document.getElementById("btn-pause").addEventListener("click", function () { togglePause(); });
+      var btnSound = document.getElementById("btn-sound");
+      btnSound.addEventListener("click", function () {
+        soundOn = !soundOn;
+        btnSound.textContent = soundOn ? "🔊 音效開" : "🔇 音效關";
+        btnSound.setAttribute("aria-pressed", soundOn ? "true" : "false");
+        if (soundOn) ac();
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden && state === STATE.PLAY) togglePause(true);
+      });
+
+      /* ---------------- Input: keyboard ---------------- */
+      var keyMap = {
+        ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down",
+        " ": "fire", Spacebar: "fire"
+      };
+      window.addEventListener("keydown", function (e) {
+        var k = keyMap[e.key];
+        if (k) { keys[k] = true; e.preventDefault(); }
+        if (e.key === " " && state === STATE.MENU) startGame();
+        else if (e.key === "Enter" && (state === STATE.MENU || state === STATE.OVER)) startGame();
+        else if ((e.key === "p" || e.key === "P" || e.key === "Escape") && (state === STATE.PLAY || state === STATE.PAUSE)) togglePause();
+        else if ((e.key === "m" || e.key === "M")) btnSound.click();
+      });
+      window.addEventListener("keyup", function (e) {
+        var k = keyMap[e.key];
+        if (k) { keys[k] = false; e.preventDefault(); }
+      });
+      window.addEventListener("blur", function () {
+        keys.left = keys.right = keys.up = keys.down = keys.fire = false;
+      });
+
+      /* ---------------- Input: touch buttons ---------------- */
+      function bindHold(id, prop) {
+        var el = document.getElementById(id);
+        function on(e) { e.preventDefault(); keys[prop] = true; el.classList.add("on"); ac(); }
+        function off(e) { if (e) e.preventDefault(); keys[prop] = false; el.classList.remove("on"); }
+        el.addEventListener("pointerdown", on);
+        el.addEventListener("pointerup", off);
+        el.addEventListener("pointerleave", off);
+        el.addEventListener("pointercancel", off);
+        el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      }
+      bindHold("t-left", "left");
+      bindHold("t-right", "right");
+      bindHold("t-thrust", "up");
+      bindHold("t-back", "down");
+      bindHold("t-fire", "fire");
+      // tapping the canvas on the menu / game-over screens starts the game
+      canvas.addEventListener("pointerdown", function () {
+        if (state === STATE.MENU || state === STATE.OVER) startGame();
+      });
+
+      /* ---------------- Boot ---------------- */
+      ship = newShip(); ship.alive = false;
+      bullets = []; parts = []; ufoBullets = []; ufo = null;
+      rocks = [];
+      for (var bi2 = 0; bi2 < 5; bi2++) rocks.push(makeRock(rand(0, W), rand(0, H), 3));
+      updateHUD();
+      resize();
+      requestAnimationFrame(function (ts) { last = ts; requestAnimationFrame(frame); });
+    })();
+    </script>
+  </body>
+</html>
